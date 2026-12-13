@@ -20,6 +20,7 @@ from homeassistant.exceptions import HomeAssistantError
 from .action_refresh import ActionRefresh
 from .const import DOMAIN, REAL_FEEL_ACTIVATION_PAYLOAD, REAL_FEEL_DEACTIVATION_PAYLOAD
 from .humidifier_commands import HumidifierCommands
+from .status_report import StatusReader, StatusReport
 
 # API Docs: https://docs.aylanetworks.com/reference
 
@@ -444,6 +445,20 @@ def parse_integer_state(value: object) -> int | None:
     raise InvalidNumericStateError("Invalid numeric cloud state") from None
 
 
+def _strict_integer(value: object) -> int | None:
+    """Accept only the integer type the alarm entity interprets."""
+    return value if type(value) is int else None
+
+
+# Values observed with an established meaning on the tested device.
+KNOWN_ALARM_STATES: Final = frozenset({0, 3})
+_STATUS_READERS: Final = {
+    "device_status": StatusReader(parse_integer_state, STATUS_BY_VALUE),
+    "alarm_state": StatusReader(_strict_integer, KNOWN_ALARM_STATES),
+    "filter_status": StatusReader(parse_integer_state, FILTER_STATUS_BY_VALUE),
+}
+
+
 class DeviceNotAvailableError(HomeAssistantError):
     """The selected device is not associated with this account."""
 
@@ -607,6 +622,7 @@ class APIClient:
         self.device_properties_timestamp: float | None = 0.0
         self.device_properties_request_started: float | None = None
         self.device_dsn: str | None = None
+        self._status_report = StatusReport(_STATUS_READERS)
         self.device_write_guard: (
             Callable[[], AbstractAsyncContextManager[None]] | None
         ) = None
@@ -1590,6 +1606,7 @@ class APIClient:
             self.device_properties = properties
             self.device_properties_request_started = request_started
             self.device_properties_timestamp = time.time()
+            self._status_report.record(properties)
         return properties
 
     def _properties_request_finished(self, request: asyncio.Task[list[object]]) -> None:

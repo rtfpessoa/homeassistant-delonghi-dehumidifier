@@ -132,6 +132,18 @@ async def test_download_only_exports_allowlisted_property_fields(
             "ack_enabled": True,
             "ack_status": 0,
         },
+        "device_status": {
+            "present": True,
+            "value": 1,
+            "ack_enabled": True,
+            "ack_status": 0,
+        },
+        "filter_status": {
+            "present": True,
+            "value": 1,
+            "ack_enabled": True,
+            "ack_status": 0,
+        },
         "set_eco": {"present": True, "value": 0, "ack_enabled": True, "ack_status": 0},
         "swing": {"present": True, "value": 1, "ack_enabled": True, "ack_status": 0},
         "device_mode": {
@@ -178,6 +190,18 @@ async def test_missing_and_malformed_properties_do_not_leak(hass, diagnostics_en
     assert data["properties"] == {
         "alarm_state": {
             "present": True,
+            "value": None,
+            "ack_enabled": None,
+            "ack_status": None,
+        },
+        "device_status": {
+            "present": False,
+            "value": None,
+            "ack_enabled": None,
+            "ack_status": None,
+        },
+        "filter_status": {
+            "present": False,
             "value": None,
             "ack_enabled": None,
             "ack_status": None,
