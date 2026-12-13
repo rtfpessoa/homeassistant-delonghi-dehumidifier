@@ -345,6 +345,14 @@ FILTER_STATUS_BY_VALUE: Final[dict[int | None, FilterStatus]] = {
 _LOGGER = logging.getLogger(__name__)
 _HTTP_SERVER_ERROR_LIMIT = 600
 
+# Successful reads can take almost 30 seconds. A read must still end before the
+# next one-minute poll, including its retry and any token renewal.
+READ_DEADLINE = 55
+SIGN_IN_DEADLINE = 120
+_FIRST_READ_TIMEOUT = aiohttp.ClientTimeout(total=READ_DEADLINE, sock_connect=10)
+_LAST_READ_TIMEOUT = aiohttp.ClientTimeout(total=READ_DEADLINE, sock_connect=30)
+_COMMAND_TIMEOUT = aiohttp.ClientTimeout(total=60, sock_connect=30)
+
 
 class InvalidCredentialsError(HomeAssistantError):
     """The provider rejected the account credentials."""
@@ -1078,7 +1086,8 @@ class APIClient:
 
         """
         try:
-            return await self._refresh_or_login()
+            async with asyncio.timeout(SIGN_IN_DEADLINE):
+                return await self._refresh_or_login()
         except (aiohttp.ClientError, TimeoutError) as err:
             # Transport exceptions can include the OAuth query string.
             _LOGGER.debug(
@@ -1404,14 +1413,37 @@ class APIClient:
           dict: The JSON response from the API.
 
         """
-        url = f"https://ads-eu.aylanetworks.com/{path}"
+        started = time.monotonic()
+        try:
+            async with asyncio.timeout(READ_DEADLINE):
+                try:
+                    return await self._send_read(path, _FIRST_READ_TIMEOUT)
+                except aiohttp.ClientConnectionError as err:
+                    _LOGGER.debug(
+                        "Repeating cloud read after %s (%.1fs)",
+                        type(err).__name__,
+                        time.monotonic() - started,
+                    )
+                return await self._send_read(path, _LAST_READ_TIMEOUT)
+        except (aiohttp.ClientError, TimeoutError) as err:
+            _LOGGER.debug(
+                "Cloud read failed with %s (%.1fs)",
+                type(err).__name__,
+                time.monotonic() - started,
+            )
+            raise
+
+    async def _send_read(self, path: str, timeout: aiohttp.ClientTimeout) -> object:
+        """Send one GET request."""
         access_token = await self.get_access_token()
-        headers = {
-            "User-Agent": API_USER_AGENT,
-            "Authorization": f"auth_token {access_token}",
-        }
         async with self.session.get(
-            url, headers=headers, allow_redirects=False
+            f"https://ads-eu.aylanetworks.com/{path}",
+            headers={
+                "User-Agent": API_USER_AGENT,
+                "Authorization": f"auth_token {access_token}",
+            },
+            allow_redirects=False,
+            timeout=timeout,
         ) as response:
             return await self._read_response(response)
 
@@ -1440,7 +1472,11 @@ class APIClient:
             raise ValueError("Device command redirects are not supported")
         guard = self.device_write_guard() if self.device_write_guard else nullcontext()
         async with guard, self.session.post(
-            url, headers=headers, json=body, allow_redirects=False
+            url,
+            headers=headers,
+            json=body,
+            allow_redirects=False,
+            timeout=_COMMAND_TIMEOUT,
         ) as response:
             return await self._read_response(response)
 
