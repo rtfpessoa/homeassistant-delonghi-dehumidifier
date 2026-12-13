@@ -42,6 +42,7 @@ async def test_known_values_are_not_reported(poll):
     """Every value with an established meaning stays quiet."""
     await poll()
     await poll(device_status="2", filter_status=2.0, alarm_state=3)
+    await poll(alarm_state=4)
     assert await poll(device_status=2) == []
 
 

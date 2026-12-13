@@ -216,8 +216,10 @@ Templates that compare `friendly_name` may need updating. On new installations,
 Home Assistant generates the main entity ID from the device name. The other
 entities use names in Home Assistant’s system language.
 
-For a DDSX220, the device alarm uses the API's `alarm_state`: integer `0` is
-off, integer `3` is on, and other or missing values are unknown. This mapping
+For a DDSX220, the device alarm uses the API's `alarm_state`: integers `0` and
+`4` are off, integer `3` is on, and other or missing values are unknown. The
+value `4` was observed for about three minutes at a time while the appliance
+defrosted its coil, which is normal operation. This mapping
 is based on observations of one device: `3` was observed with a full tank and
 with the tank removed. The sensor cannot distinguish these conditions, and
 other causes for `3` have not been ruled out. Other or missing models report

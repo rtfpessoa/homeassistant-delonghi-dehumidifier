@@ -284,6 +284,7 @@ STATUS_BY_VALUE: Final[dict[int | None, Status]] = {
 }
 STATUS_ALARM: Final = "ALARM"
 _ALARM_ACTIVE: Final = 3
+_ALARM_DEFROSTING: Final = 4
 _ALARM_MODEL: Final = "DDSX220"
 
 
@@ -453,11 +454,15 @@ def _strict_integer(value: object) -> int | None:
     return value if type(value) is int else None
 
 
-# Values observed with an established meaning on the tested device.
-KNOWN_ALARM_STATES: Final = frozenset({0, _ALARM_ACTIVE})
+# Whether each value observed on the tested device needs attention.
+ALARM_PROBLEM_BY_STATE: Final = {
+    0: False,
+    _ALARM_ACTIVE: True,
+    _ALARM_DEFROSTING: False,
+}
 _STATUS_READERS: Final = {
     "device_status": StatusReader(parse_integer_state, STATUS_BY_VALUE),
-    "alarm_state": StatusReader(_strict_integer, KNOWN_ALARM_STATES),
+    "alarm_state": StatusReader(_strict_integer, ALARM_PROBLEM_BY_STATE),
     "filter_status": StatusReader(parse_integer_state, FILTER_STATUS_BY_VALUE),
 }
 
