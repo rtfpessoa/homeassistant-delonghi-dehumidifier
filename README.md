@@ -284,7 +284,16 @@ If setup finds no devices, check that the appliance appears under the same accou
 To investigate tank alarms, switch synchronization or operating modes, download
 diagnostics from the integration's menu under **Settings > Devices & services**.
 Take snapshots after the device has reported each condition, and describe what
-you observed.
+you observed. Diagnostics include the raw `alarm_state`, `device_status` and
+`filter_status` integers.
+
+The first time one of those three properties has a value the integration does not
+recognize, it logs a warning such as `Unrecognized DeLonghi alarm_state: 7`. The
+warning also lists the other two values and the raw heat exchanger temperature in
+tenths of a degree. Each value is logged once until the integration reloads. Text
+from the cloud is never logged. If you see this warning, open an issue with the
+message and what the appliance was doing at the time.
+
 Allow time for the normal one-minute polling cycle after each change. The
 integration includes selected numeric property values, acknowledgement status,
 and Real Feel command comparisons from its last successful poll.

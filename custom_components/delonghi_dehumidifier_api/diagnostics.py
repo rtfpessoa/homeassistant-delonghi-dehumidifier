@@ -12,6 +12,8 @@ from .const import REAL_FEEL_ACTIVATION_PAYLOAD, REAL_FEEL_DEACTIVATION_PAYLOAD
 
 _PROPERTY_NAMES = (
     "alarm_state",
+    "device_status",
+    "filter_status",
     "set_eco",
     "swing",
     "device_mode",
