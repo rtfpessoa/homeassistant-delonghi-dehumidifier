@@ -183,6 +183,7 @@ async def async_setup_entry(
                 SensorDeviceClass.DURATION,
                 state_class=SensorStateClass.MEASUREMENT,
                 unit_of_measurement=UnitOfTime.DAYS,
+                display_precision=0,
             ),
         ]
     )
@@ -220,6 +221,7 @@ class GenericSensor(AuthAvailabilityEntity, SensorEntity):
         entity_category: EntityCategory | None = EntityCategory.DIAGNOSTIC,
         *,
         enabled_default: bool = True,
+        display_precision: int | None = None,
     ) -> None:
         """Initialize."""
         self.client = client
@@ -234,6 +236,7 @@ class GenericSensor(AuthAvailabilityEntity, SensorEntity):
         self._attr_entity_registry_enabled_default = enabled_default
         self._attr_state_class = state_class
         self._attr_native_unit_of_measurement = unit_of_measurement
+        self._attr_suggested_display_precision = display_precision
         self._attr_options = options
         self._poll_generation = 0
         self._completed_poll_generation = 0
