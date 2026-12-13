@@ -346,6 +346,8 @@ READ_DEADLINE = 55
 SIGN_IN_DEADLINE = 120
 _FIRST_READ_TIMEOUT = aiohttp.ClientTimeout(total=READ_DEADLINE, sock_connect=10)
 _LAST_READ_TIMEOUT = aiohttp.ClientTimeout(total=READ_DEADLINE, sock_connect=30)
+# Avoid a refresh on every poll when the cloud also rejects new tokens.
+TOKEN_RENEWAL_PAUSE = 300
 _COMMAND_TIMEOUT = aiohttp.ClientTimeout(total=60, sock_connect=30)
 
 
@@ -374,6 +376,14 @@ class CloudHTTPError(HomeAssistantError):
     def __init__(self, status: int) -> None:
         self.status = status
         super().__init__(f"DeLonghi API request failed (HTTP {status})")
+
+
+class _TokenRejectedError(CloudHTTPError):
+    """The cloud rejected an access token before its stated expiry."""
+
+    def __init__(self, token: str) -> None:
+        self.token = token
+        super().__init__(HTTPStatus.UNAUTHORIZED.value)
 
 
 class TransientHTTPError(CloudHTTPError, TransientCloudError):
@@ -605,6 +615,7 @@ class APIClient:
         self.token_expiry = time.time()
         self._token_request: asyncio.Task[str] | None = None
         self._token_waiters = 0
+        self._token_renewal_paused_until = 0.0
         self._initialize_property_requests()
         self._closed = False
         self._invalid_credentials = False
@@ -942,6 +953,18 @@ class APIClient:
             return self.access_token
 
         return await self._request_access_token()
+
+    def _discard_rejected_token(self, token: str) -> bool:
+        """Make later requests renew a rejected token, unless renewal is paused."""
+        if time.monotonic() < self._token_renewal_paused_until:
+            return False
+        if self.access_token == token:
+            self.access_token = None
+        return True
+
+    def _pause_token_renewal(self) -> None:
+        """Keep a rejected replacement instead of requesting more of them."""
+        self._token_renewal_paused_until = time.monotonic() + TOKEN_RENEWAL_PAUSE
 
     async def _request_access_token(self) -> str:
         """Share a token request among concurrent callers."""
@@ -1379,19 +1402,36 @@ class APIClient:
             async with asyncio.timeout(READ_DEADLINE):
                 try:
                     return await self._send_read(path, _FIRST_READ_TIMEOUT)
+                except _TokenRejectedError as err:
+                    if not self._discard_rejected_token(err.token):
+                        raise
+                    _LOGGER.debug("Repeating cloud read with a new access token")
+                    return await self._repeat_rejected_read(path)
                 except aiohttp.ClientConnectionError as err:
                     _LOGGER.debug(
                         "Repeating cloud read after %s (%.1fs)",
                         type(err).__name__,
                         time.monotonic() - started,
                     )
-                return await self._send_read(path, _LAST_READ_TIMEOUT)
+                try:
+                    return await self._send_read(path, _LAST_READ_TIMEOUT)
+                except _TokenRejectedError as err:
+                    self._discard_rejected_token(err.token)
+                    raise
         except (aiohttp.ClientError, TimeoutError) as err:
             _LOGGER.debug(
                 "Cloud read failed with %s (%.1fs)",
                 type(err).__name__,
                 time.monotonic() - started,
             )
+            raise
+
+    async def _repeat_rejected_read(self, path: str) -> object:
+        """Use the last attempt to find out whether a new token helps."""
+        try:
+            return await self._send_read(path, _LAST_READ_TIMEOUT)
+        except _TokenRejectedError:
+            self._pause_token_renewal()
             raise
 
     async def _send_read(self, path: str, timeout: aiohttp.ClientTimeout) -> object:
@@ -1406,6 +1446,8 @@ class APIClient:
             allow_redirects=False,
             timeout=timeout,
         ) as response:
+            if response.status == HTTPStatus.UNAUTHORIZED:
+                raise _TokenRejectedError(access_token)
             return await self._read_response(response)
 
     async def post_request(
@@ -1439,6 +1481,8 @@ class APIClient:
             allow_redirects=False,
             timeout=_COMMAND_TIMEOUT,
         ) as response:
+            if response.status == HTTPStatus.UNAUTHORIZED:
+                self._discard_rejected_token(access_token)
             return await self._read_response(response)
 
     async def get_devices(self) -> list[str]:
