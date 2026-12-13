@@ -75,6 +75,10 @@ async def test_filter_life_minutes_are_reported_as_days(
             assert float(state.state) == pytest.approx(expected_days)
         assert state.attributes["unit_of_measurement"] == UnitOfTime.DAYS
 
+        # Only the display is rounded; the state above keeps its precision.
+        options = registry.async_get(entity_id).options["sensor"]
+        assert options["suggested_display_precision"] == 0
+
         # Verify that Home Assistant can still display the sensor in hours.
         registry.async_update_entity_options(
             entity_id, "sensor", {"unit_of_measurement": UnitOfTime.HOURS}
