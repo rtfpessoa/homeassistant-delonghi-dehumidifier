@@ -282,6 +282,9 @@ class Status(Enum):
 STATUS_BY_VALUE: Final[dict[int | None, Status]] = {
     status.value: status for status in Status
 }
+STATUS_ALARM: Final = "ALARM"
+_ALARM_ACTIVE: Final = 3
+_ALARM_MODEL: Final = "DDSX220"
 
 
 class Mode(Enum):
@@ -451,12 +454,33 @@ def _strict_integer(value: object) -> int | None:
 
 
 # Values observed with an established meaning on the tested device.
-KNOWN_ALARM_STATES: Final = frozenset({0, 3})
+KNOWN_ALARM_STATES: Final = frozenset({0, _ALARM_ACTIVE})
 _STATUS_READERS: Final = {
     "device_status": StatusReader(parse_integer_state, STATUS_BY_VALUE),
     "alarm_state": StatusReader(_strict_integer, KNOWN_ALARM_STATES),
     "filter_status": StatusReader(parse_integer_state, FILTER_STATUS_BY_VALUE),
 }
+
+
+def device_status_label(properties: list[object]) -> str | None:
+    """Name the status, or the alarm that replaces it on the observed model.
+
+    During a tank alarm the cloud stops reporting an ordinary status for an
+    appliance that is switched on. A switched-off appliance still reports OFF.
+    """
+    values: dict[object, object] = {}
+    for item in properties:
+        if isinstance(item, dict) and isinstance(item.get("name"), str):
+            values.setdefault(item["name"], item.get("value"))
+    status = STATUS_BY_VALUE.get(parse_integer_state(values.get("device_status")))
+    if status is not None:
+        return status.name
+    if (
+        values.get("appliance_model") == _ALARM_MODEL
+        and _strict_integer(values.get("alarm_state")) == _ALARM_ACTIVE
+    ):
+        return STATUS_ALARM
+    return None
 
 
 class DeviceNotAvailableError(HomeAssistantError):
@@ -744,15 +768,9 @@ class APIClient:
         device_mode = await self.get_int_property("device_mode")
         return MODE_BY_VALUE.get(device_mode)
 
-    async def get_device_status(self) -> Status | None:
-        """Retrieve the device status property of the dehumidifier.
-
-        Returns:
-          int: The device status property value as an integer.
-
-        """
-        device_status = await self.get_int_property("device_status")
-        return STATUS_BY_VALUE.get(device_status)
+    async def get_device_status_label(self) -> str | None:
+        """Retrieve the status name, including an alarm that replaces it."""
+        return device_status_label(await self.get_properties())
 
     async def get_filter_change_alarm(self) -> OffOnStatus | None:
         """Retrieve the filter change alarm property of the dehumidifier.
