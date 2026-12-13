@@ -287,7 +287,7 @@ actions:
 
 ## Troubleshooting
 
-If setup finds no devices, check that the appliance appears under the same account in the De’Longhi app. If Home Assistant requests reauthentication, enter the current account password. A cloud read that cannot connect is repeated once, and every read ends within 55 seconds, so entities can briefly lag before they become unavailable. Commands are never repeated automatically. For an unavailable device, first check that the appliance is online in the app and that Home Assistant can reach the internet. Follow any device ownership issue under **Settings > System > Repairs** before retrying control.
+If setup finds no devices, check that the appliance appears under the same account in the De’Longhi app. If Home Assistant requests reauthentication, enter the current account password. A cloud read that cannot connect is repeated once, and every read ends within 55 seconds, so entities can briefly lag before they become unavailable. If the cloud rejects an access token early, the integration requests a new one and repeats the read. Commands are never repeated automatically. For an unavailable device, first check that the appliance is online in the app and that Home Assistant can reach the internet. Follow any device ownership issue under **Settings > System > Repairs** before retrying control.
 
 To investigate tank alarms, switch synchronization or operating modes, download
 diagnostics from the integration's menu under **Settings > Devices & services**.
