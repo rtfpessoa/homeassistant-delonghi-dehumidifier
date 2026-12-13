@@ -85,11 +85,6 @@ class FanSpeedSelect(AuthAvailabilityEntity, SelectEntity):
         self._last_command_completed: float | None = None
         self._skip_next_poll = False
 
-    @property
-    def available(self) -> bool:
-        """Fan speed is only controllable when the appliance is in Purifier mode."""
-        return self._is_purifier_mode and super().available
-
     @translate_command_errors
     async def async_select_option(self, option: str) -> None:
         """Change the fan speed when in Purifier mode."""
