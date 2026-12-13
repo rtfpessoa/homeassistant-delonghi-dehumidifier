@@ -26,6 +26,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import DeLonghiDehumidifierConfigEntry
 from .client import (
+    STATUS_ALARM,
     APIClient,
     FilterStatus,
     Mode,
@@ -143,9 +144,9 @@ async def async_setup_entry(
                 device_info,
                 client,
                 "Device Status",
-                get_and_extract_enum_name(client.get_device_status),
+                client.get_device_status_label,
                 SensorDeviceClass.ENUM,
-                options=[mode.name for mode in Status],
+                options=[*(status.name for status in Status), STATUS_ALARM],
             ),
             GenericSensor(
                 device_dsn,

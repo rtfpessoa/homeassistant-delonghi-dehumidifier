@@ -10,6 +10,9 @@ other changes.
 - Setup and options distinguish authentication, connection, and empty-account
   failures. Invalid numeric cloud values make the affected state unavailable
   until valid data returns, rather than being silently converted.
+- During a tank alarm on a DDSX220, the humidifier stays `on` and Device Status
+  shows the new state `ALARM`. Both were `unknown` before. Update automations that
+  relied on `unknown` to use the device alarm instead.
 - Each integration entry selects and remains bound to one device. Multiple
   devices can be added as separate entries, subject to ownership checks.
   Integration logging and sharing guidance reduce exposure of sensitive data.

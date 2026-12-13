@@ -223,6 +223,12 @@ with the tank removed. The sensor cannot distinguish these conditions, and
 other causes for `3` have not been ruled out. Other or missing models report
 unknown until their alarm values are understood.
 
+While this alarm is active on a DDSX220 that is switched on, the cloud stops
+reporting an ordinary status. The **Device Status** sensor then shows `ALARM` and
+the humidifier stays `on`, which means switched on, not removing water. Use the
+device alarm to detect that the appliance has stopped. An appliance that is
+switched off still shows `off` during an alarm.
+
 Eco and swing switches update from the cloud during polling. After the cloud
 accepts a command, the switch initially shows the requested state; later updates
 show the state reported by the cloud, which may lag the device and does not

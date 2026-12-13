@@ -18,11 +18,11 @@ from . import DeLonghiDehumidifierConfigEntry
 from .client import (
     MODE_BY_NAME,
     MODE_BY_VALUE,
-    STATUS_BY_VALUE,
     APIClient,
     InvalidCredentialsError,
     Mode,
     Status,
+    device_status_label,
     parse_integer_state,
     property_records,
 )
@@ -96,12 +96,13 @@ def _snapshot_values(
     else:
         legacy_mode = MODE_BY_VALUE.get(_int_property(properties, "device_mode"))
         mode = legacy_mode.name if legacy_mode is not None else None
-    status = STATUS_BY_VALUE.get(_int_property(properties, "device_status"))
+    status = device_status_label(properties)
     return (
         mode,
         _int_property(properties, "humidity_setpoint"),
         _int_property(properties, "current_humidity"),
-        None if status is None else status == Status.ON,
+        # An alarm stops an appliance that is still switched on.
+        None if status is None else status != Status.OFF.name,
     )
 
 
