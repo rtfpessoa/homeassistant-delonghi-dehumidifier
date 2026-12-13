@@ -12,7 +12,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import DeLonghiDehumidifierConfigEntry
-from .client import APIClient
+from .client import ALARM_PROBLEM_BY_STATE, APIClient
 from .const import DOMAIN
 from .entity import AuthAvailabilityEntity
 from .utils import fetch_device_info
@@ -90,5 +90,5 @@ class DeviceAlarm(AuthAvailabilityEntity, BinarySensorEntity):
             None,
         )
         self._attr_is_on = (
-            {0: False, 3: True}.get(value) if type(value) is int else None
+            ALARM_PROBLEM_BY_STATE.get(value) if type(value) is int else None
         )
