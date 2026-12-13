@@ -16,6 +16,10 @@ other changes.
 - If platform forwarding or cleanup fails or is interrupted, a Home Assistant
   restart may be required before loading, repairing or adding the affected
   device again. Entities left behind by failed cleanup may be unavailable.
+- Fan speed is `unknown` outside Purifier mode, so `unavailable` now only means
+  that the cloud data could not be read. Selecting a speed in another mode reports
+  an error instead of being ignored. Update automations that checked for
+  `unavailable`.
 - A unitless raw sensor replaces the old speed sensor because the meaning and
   units of `current_speed` are unknown. Existing speed statistics remain separate
   and must not be interpreted as measurements of a known physical speed. Update

@@ -98,7 +98,7 @@ async def refresh(hass, entry, *entity_ids):
 
 
 async def test_fan_speed_select_and_mode_availability(hass, device):
-    """Fan speed is selectable in Purifier mode and unavailable in other modes."""
+    """Fan speed is selectable in Purifier mode and unknown in other modes."""
     entry, properties, _, _, post, fan_speed = device
     assert hass.states.get(fan_speed).state == "1"
 
@@ -126,22 +126,24 @@ async def test_fan_speed_select_and_mode_availability(hass, device):
     await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get(fan_speed).state == "3"
 
-    # Switching to Dehumidify makes fan speed unavailable and blocks writes.
+    # Dehumidify has no selectable speed, but the cloud connection still works.
     properties["device_mode"] = 1
     await refresh(hass, entry, fan_speed)
-    assert hass.states.get(fan_speed).state == STATE_UNAVAILABLE
+    assert hass.states.get(fan_speed).state == STATE_UNKNOWN
 
     before_calls = post.await_count
-    await hass.services.async_call(
-        "select",
-        "select_option",
-        {"entity_id": fan_speed, "option": "2"},
-        blocking=True,
-    )
+    with pytest.raises(ServiceValidationError) as exc_info:
+        await hass.services.async_call(
+            "select",
+            "select_option",
+            {"entity_id": fan_speed, "option": "2"},
+            blocking=True,
+        )
+    assert exc_info.value.translation_key == "fan_speed_purifier_only"
     assert post.await_count == before_calls
-    assert hass.states.get(fan_speed).state == STATE_UNAVAILABLE
+    assert hass.states.get(fan_speed).state == STATE_UNKNOWN
 
-    # Returning to Purifier restores availability.
+    # Returning to Purifier restores the reported speed.
     properties.update(device_mode=3, current_speed=2, rotation_speed=2)
     await refresh(hass, entry, fan_speed)
     assert hass.states.get(fan_speed).state == "2"
